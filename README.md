@@ -308,6 +308,11 @@ integration, which is compatible with Tuya Local.
 
 Many pet feeders expose an encoded **Meal plan** setting via a text entity. By default this is disabled, but you can enable it under the Device settings in HA. When enabled many pet feeders share the same underlying format, which is supported by the [FrederikM97/mealplan-card](https://github.com/FredrikM97/mealplan-card) custom card.
 
+Other feeders use a different encoding; the exact layout is also documented in comments in the matching device configuration:
+
+- **Faroro PF50**: base64-encoded 5-byte records `[days][hour][minute][portions][enabled]`, with binary hour/minute and day bit 6 = Monday ... bit 0 = Sunday. The device omits the plan from status responses; it is pushed only when the plan changes in the app, so the entity stays unknown until the first push.
+- **LSC Smart Connect / Tesla Smart camera feeder**: hex string of 15-character records, with the first five bytes `[days][hour BCD][minute BCD][portions][enabled]`. `enabled` has bit 4 (`0x10`) set, padding is ignored, and the day mask is the reverse of the Faroro one: bit 0 = Monday ... bit 6 = Sunday.
+
 ## Contributing
 
 Beyond contributing device configs, here are some areas that could benefit from more hands:
