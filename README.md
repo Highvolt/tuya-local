@@ -308,6 +308,20 @@ integration, which is compatible with Tuya Local.
 
 Many pet feeders expose an encoded **Meal plan** setting via a text entity. By default this is disabled, but you can enable it under the Device settings in HA. When enabled many pet feeders share the same underlying format, which is supported by the [FrederikM97/mealplan-card](https://github.com/FredrikM97/mealplan-card) custom card.
 
+## Raw DP update event
+
+Each DP payload received from a device fires a `tuya_local_dp_update` event on
+the Home Assistant event bus with:
+
+- `device_id`: the Tuya device id
+- `name`: the device name
+- `full_poll`: `true` for a status response, otherwise `false`
+- `source`: `status`, `push` or `updatedps`
+- `dps`: the received DPs, keyed by DP id
+
+This lets automations react to DPs whose value can repeat without a state
+change, such as a pet feeder's feed report.
+
 ## Contributing
 
 Beyond contributing device configs, here are some areas that could benefit from more hands:

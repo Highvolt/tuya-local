@@ -2,6 +2,8 @@ DOMAIN = "tuya_local"
 DATA_STORE = "store"
 DATA_DISCOVERY = "discovery"
 
+EVENT_DP_UPDATE = "tuya_local_dp_update"
+
 CONF_DEVICE_ID = "device_id"
 CONF_LOCAL_KEY = "local_key"
 CONF_TYPE = "type"

@@ -5,7 +5,7 @@ from time import time
 import pytest
 from homeassistant.core import CoreState
 
-from custom_components.tuya_local.const import CONF_DEVICE_ID, DOMAIN
+from custom_components.tuya_local.const import CONF_DEVICE_ID, DOMAIN, EVENT_DP_UPDATE
 from custom_components.tuya_local.device import TuyaLocalDevice, async_delete_device
 
 from .const import EUROM_600_HEATER_PAYLOAD
@@ -643,7 +643,7 @@ async def test_async_receive(subject, mock_api, mocker):
     mock_api().set_socketPersistent.assert_called_once_with(False)
     # Check that a full poll was done
     mock_api().status.assert_called_once()
-    assert result == {"1": "INIT", "2": 2, "full_poll": True}
+    assert result == {"1": "INIT", "2": 2, "full_poll": True, "source": "status"}
     # Prepare for next round
     subject._cached_state = subject._cached_state | result
     mock_api().status.reset_mock()
@@ -665,7 +665,7 @@ async def test_async_receive(subject, mock_api, mocker):
     mock_api().status.assert_not_called()
     mock_api().heartbeat.assert_called_once()
     mock_api().receive.assert_called_once()
-    assert result == {"1": "UPDATED", "full_poll": False}
+    assert result == {"1": "UPDATED", "full_poll": False, "source": "push"}
     # Prepare for next iteration
     subject._running = False
     mock_api().set_socketPersistent.reset_mock()
@@ -679,6 +679,92 @@ async def test_async_receive(subject, mock_api, mocker):
     except StopAsyncIteration:
         pass
     mock_api().set_socketPersistent.assert_called_once_with(False)
+
+
+@pytest.mark.asyncio
+async def test_async_receive_tags_updatedps_source(subject, mock_api):
+    """A forced DP update is yielded with the updatedps source."""
+    mock_api().updatedps.return_value = {"dps": {"1": "FORCED"}}
+    subject._force_dps = [1]
+    subject._running = True
+    subject._cached_state = {"updated_at": 0}
+
+    loop = subject.async_receive()
+    result = await loop.__anext__()
+
+    mock_api().updatedps.assert_called_once_with([1])
+    assert result == {"1": "FORCED", "full_poll": False, "source": "updatedps"}
+    subject._running = False
+    await loop.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("poll", "expected"),
+    [
+        (
+            {"1": "INIT", "full_poll": True, "source": "status"},
+            {
+                "device_id": "some_dev_id",
+                "name": "Some name",
+                "full_poll": True,
+                "source": "status",
+                "dps": {"1": "INIT"},
+            },
+        ),
+        (
+            {"1": "UPDATED", "full_poll": False, "source": "push"},
+            {
+                "device_id": "some_dev_id",
+                "name": "Some name",
+                "full_poll": False,
+                "source": "push",
+                "dps": {"1": "UPDATED"},
+            },
+        ),
+    ],
+)
+async def test_receive_loop_fires_dp_update_event(
+    subject, patched_hass, mocker, poll, expected
+):
+    """Raw received DPs are emitted as an event with their source."""
+    events = []
+    unsubscribe = patched_hass.bus.async_listen(
+        EVENT_DP_UPDATE, lambda event: events.append(event.data)
+    )
+
+    async def receive():
+        yield dict(poll)
+
+    mocker.patch.object(subject, "async_receive", receive)
+    subject._running = True
+    await subject.receive_loop()
+    await patched_hass.async_block_till_done()
+    unsubscribe()
+
+    assert events == [expected]
+
+
+@pytest.mark.asyncio
+async def test_receive_loop_skips_dp_update_event_for_empty_poll(
+    subject, patched_hass, mocker
+):
+    """Metadata-only polls do not emit an event."""
+    events = []
+    unsubscribe = patched_hass.bus.async_listen(
+        EVENT_DP_UPDATE, lambda event: events.append(event.data)
+    )
+
+    async def receive():
+        yield {"full_poll": False, "source": "push"}
+
+    mocker.patch.object(subject, "async_receive", receive)
+    subject._running = True
+    await subject.receive_loop()
+    await patched_hass.async_block_till_done()
+    unsubscribe()
+
+    assert events == []
 
 
 def test_should_poll(subject):
