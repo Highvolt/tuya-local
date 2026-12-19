@@ -213,7 +213,21 @@ entities:
     category: config
     hidden: true
     dps:
+      # 15 hex characters per meal: [days][hour BCD][minute BCD][portions]
+      # [enabled], followed by ignored padding. enabled has bit 4 (0x10)
+      # set for active meals. Day bit 0 = Monday ... bit 6 = Sunday.
       - id: 236
         type: hex
         optional: true
         name: value
+  - entity: sensor
+    name: Last feed amount
+    icon: "mdi:food-drumstick"
+    category: diagnostic
+    dps:
+      # Portions dispensed by the last feed, 0 = failed.
+      - id: 238
+        type: integer
+        optional: true
+        name: sensor
+        unit: portions

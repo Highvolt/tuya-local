@@ -137,3 +137,15 @@ entities:
         range:
           min: 1
           max: 12
+  - entity: text
+    translation_key: meal_plan
+    category: config
+    hidden: true
+    dps:
+      # The device omits this raw DP from status responses. The plan is
+      # pushed only when it is changed in the app, so the entity stays
+      # unknown until the first push. Optional so the device still matches.
+      - id: 1
+        type: base64
+        optional: true
+        name: value
